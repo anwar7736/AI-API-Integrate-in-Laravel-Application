@@ -32,10 +32,17 @@
                                 placeholder="Write your query here..."></textarea>
                         </div>
 
-                    <button type="submit" class="btn btn-primary" id="submitBtn">
-                        <span class="btn-text">Run Query »</span>
-                        <span class="spinner-border spinner-border-sm d-none ms-2" role="status"></span>
-                    </button>
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <span class="btn-text">Run Query »</span>
+                            <span class="spinner-border spinner-border-sm d-none ms-2" role="status"></span>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" id="voiceBtn">
+                            <span class="btn-text">🎤 Start</span>
+                            <span class="spinner-border spinner-border-sm d-none ms-2" role="status"></span>
+                        </button>
+                        <button type="reset" class="btn btn-outline-success" id="resetBtn">
+                            <span class="btn-text">🧹 Clear</span>
+                        </button>
 
                     </form>
 
@@ -55,81 +62,107 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
 
     <script>
-    $("#sqlForm").submit(function(e) {
-        e.preventDefault();
+        $("#sqlForm").submit(function(e) {
+            e.preventDefault();
 
-        const $form = $(this);
-        const $btn = $("#submitBtn");
-        const $spinner = $btn.find(".spinner-border");
-        const $text = $btn.find(".btn-text");
+            const $form = $(this);
+            const $btn = $("#submitBtn");
+            const $spinner = $btn.find(".spinner-border");
+            const $text = $btn.find(".btn-text");
 
-        const data = new FormData(this);
+            const data = new FormData(this);
 
-        if ($.trim(data.get('query')) !== '') {
+            if ($.trim(data.get('query')) !== '') {
 
-            // =====================
-            // BUTTON LOADING STATE
-            // =====================
-            $btn.prop('disabled', true);
-            $spinner.removeClass('d-none');
+                // =====================
+                // BUTTON LOADING STATE
+                // =====================
+                $btn.prop('disabled', true);
+                $spinner.removeClass('d-none');
 
-            $.ajax({
-                method: $form.attr('method'),
-                url: $form.attr('action'),
-                data: data,
-                cache: false,
-                processData: false,
-                contentType: false,
+                $.ajax({
+                    method: $form.attr('method'),
+                    url: $form.attr('action'),
+                    data: data,
+                    cache: false,
+                    processData: false,
+                    contentType: false,
 
-                success: function(res) {
+                    success: function(res) {
 
-                    // reset button
-                    $btn.prop('disabled', false);
-                    $spinner.addClass('d-none');
+                        // reset button
+                        $btn.prop('disabled', false);
+                        $spinner.addClass('d-none');
 
-                    if (res.success) {
+                        if (res.success) {
 
-                        if (res.download) {
-                            const binary = atob(res.download.replace(/\s/g, ''));
-                            const len = binary.length;
-                            const bytes = new Uint8Array(len);
+                            if (res.download) {
+                                const binary = atob(res.download.replace(/\s/g, ''));
+                                const len = binary.length;
+                                const bytes = new Uint8Array(len);
 
-                            for (let i = 0; i < len; i++) {
-                                bytes[i] = binary.charCodeAt(i);
+                                for (let i = 0; i < len; i++) {
+                                    bytes[i] = binary.charCodeAt(i);
+                                }
+
+                                const blob = new Blob([bytes], {
+                                    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                });
+
+                                const link = document.createElement('a');
+                                link.href = URL.createObjectURL(blob);
+                                link.download = res.filename;
+
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
                             }
 
-                            const blob = new Blob([bytes], {
-                                type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                            });
+                            $form[0].reset();
+                            toastr.success(res.message);
 
-                            const link = document.createElement('a');
-                            link.href = URL.createObjectURL(blob);
-                            link.download = res.filename;
-
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
+                        } else {
+                            toastr.error(res.message);
                         }
+                    },
 
-                        $form[0].reset();
-                        toastr.success(res.message);
+                    error: function() {
 
-                    } else {
-                        toastr.error(res.message);
+                        // reset button on error too
+                        $btn.prop('disabled', false);
+                        $spinner.addClass('d-none');
+
+                        toastr.error("Something went wrong!");
                     }
-                },
+                });
+            }
+        });
 
-                error: function() {
+        //Voice recognition
+        const SpeechRecognition =
+            window.SpeechRecognition || window.webkitSpeechRecognition;
 
-                    // reset button on error too
-                    $btn.prop('disabled', false);
-                    $spinner.addClass('d-none');
+        const recognition = new SpeechRecognition();
 
-                    toastr.error("Something went wrong!");
-                }
-            });
-        }
-    });
+        recognition.lang = "en-US"; // bn-BD for Bangla
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        $("#voiceBtn").click(function() {
+            recognition.start();
+        });
+
+        recognition.onresult = function(event) {
+            let transcript = event.results[0][0].transcript;
+            if (transcript.trim().length > 0) {
+                $("#query").val(transcript);
+                // $("#sqlForm").submit();
+            }
+        };
+
+        recognition.onerror = function(e) {
+            console.log(e);
+        };
     </script>
 
 </body>
