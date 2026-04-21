@@ -118,6 +118,14 @@ new class extends Component {
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/face-api.js"></script>
 <script>
+    $(document).ready(async function() {
+
+        await Promise.all([
+            faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
+            faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
+            faceapi.nets.ssdMobilenetv1.loadFromUri('/models')
+        ]);
+    });
     const video = document.getElementById('video');
 
     navigator.mediaDevices.getUserMedia({
