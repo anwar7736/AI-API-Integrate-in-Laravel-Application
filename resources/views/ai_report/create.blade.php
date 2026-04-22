@@ -156,7 +156,7 @@
             let transcript = event.results[0][0].transcript;
             if (transcript.trim().length > 0) {
                 $("#query").val(transcript);
-                // $("#sqlForm").submit();
+                $("#sqlForm").submit();
             }
         };
 

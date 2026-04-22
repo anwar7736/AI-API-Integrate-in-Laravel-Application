@@ -40,12 +40,14 @@ Route::group([
     'prefix' => 'ai-report-generate',
     'as' => 'ai-report-generate.',
     'controller' => AIReportController::class,
-    'middleware' => ['auth']
+    // 'middleware' => ['auth']
 ], function () {
     Route::get('/create', 'create')->name('create');
     Route::post('/execute', 'execute')->name('execute');
 });
 
+Route::view('/ai_age_gender', 'ai_age_gender.create')->name('ai_age_gender.create');
+Route::view('/ai_video_play_pause', 'ai_video_play_pause.create')->name('ai_video_play_pause.create');
 
 Route::get('/', [PostController::class, 'home'])->name('home');
 Route::get('/posts', [PostController::class, 'index'])->name('posts.index');
