@@ -8,6 +8,7 @@ use Livewire\Volt\Volt;
 use OpenAI\Laravel\Facades\OpenAI;
 use Illuminate\Support\Facades\Http;
 use App\Http\Controllers\Admin\AIReportController;
+use App\Http\Controllers\Auth\FaceLoginController;
 
 Route::get('/ai-suggestion', function () {
     try {
@@ -33,12 +34,13 @@ Route::get('/ai-suggestion', function () {
     } catch (RateLimitException $e) {
         throw new Exception('Rate limit exceeded. Try again later.');
     }
-});
+})->middleware('auth')->name('ai-suggestion');
 
 Route::group([
     'prefix' => 'ai-report-generate',
     'as' => 'ai-report-generate.',
     'controller' => AIReportController::class,
+    'middleware' => ['auth']
 ], function () {
     Route::get('/create', 'create')->name('create');
     Route::post('/execute', 'execute')->name('execute');
@@ -76,5 +78,8 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('settings/password', 'settings.password')->name('settings.password');
     Volt::route('settings/appearance', 'settings.appearance')->name('settings.appearance');
 });
+
+Route::post('/face-register', [FaceLoginController::class,'fetchRegister'])->middleware('auth');
+Route::post('/face-login', [FaceLoginController::class,'login']);
 
 require __DIR__.'/auth.php';

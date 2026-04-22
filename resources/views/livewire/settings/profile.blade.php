@@ -64,6 +64,8 @@ new class extends Component {
 }; ?>
 <section class="w-full">
     @include('partials.settings-heading')
+    <!-- Toastr CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
 
     <x-settings.layout heading="Profile" subheading="Update your name and email address">
         <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
@@ -76,9 +78,10 @@ new class extends Component {
                 <video id="video" width="320" height="240" autoplay></video>
                 <canvas id="canvas" style="display:none;"></canvas>
 
-                <button type="button" id="faceDescriptorBtn"
-                    class="btn bg-purple-500 rounded-md px-3 py-2 cursor-pointer text-white hover:bg-purple-300">Face
-                    Descriptor</button>
+                <button type="button" id="captureFaceBtn"
+                    class="btn bg-purple-500 rounded-md px-3 py-2 cursor-pointer text-white hover:bg-purple-300 mt-2 disabled:opacity-50">Capture
+                    Face
+                </button>
 
                 @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && !auth()->user()->hasVerifiedEmail())
                     <div>
@@ -114,51 +117,86 @@ new class extends Component {
         <livewire:settings.delete-user-form />
     </x-settings.layout>
 </section>
-<!-- jQuery -->
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/face-api.js"></script>
+<script src="https://unpkg.com/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<!-- Toastr JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+
 <script>
-    $(document).ready(async function() {
+    $(document).ready(function() {
 
-        await Promise.all([
-            faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
-            faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
-            faceapi.nets.ssdMobilenetv1.loadFromUri('/models')
-        ]);
-    });
-    const video = document.getElementById('video');
+        const video = document.getElementById('video');
+        let modelsLoaded = false;
 
-    navigator.mediaDevices.getUserMedia({
-            video: true
-        })
-        .then(stream => {
-            video.srcObject = stream;
-        });
-    $('#faceDescriptorBtn').click(async function() {
+        // start webcam
+        navigator.mediaDevices.getUserMedia({
+                video: true
+            })
+            .then(stream => {
+                video.srcObject = stream;
+            });
 
-        const detections = await faceapi
-            .detectSingleFace(video)
-            .withFaceLandmarks()
-            .withFaceDescriptor();
+        // load models
+        async function loadModels() {
+            try {
+                await Promise.all([
+                    faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
+                    faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
+                    faceapi.nets.ssdMobilenetv1.loadFromUri('/models')
+                ]);
 
-        const descriptor = Array.from(detections.descriptor);
-        console.log(descriptor);
+                modelsLoaded = true;
+                console.log('Models loaded');
 
-
-        $.ajax({
-            url: '/face-login',
-            method: 'POST',
-            data: {
-                _token: $('meta[name="csrf-token"]').attr('content'),
-                face: JSON.stringify(descriptor)
-            },
-            success: function(res) {
-                if (res.status == 'success') {
-                    window.location.href = "/dashboard"
-                } else {
-                    alert('Face not matched')
-                }
+            } catch (e) {
+                console.error("MODEL LOAD ERROR:", e);
             }
+        }
+
+        loadModels();
+
+        $('#captureFaceBtn').click(async function() {
+            const $this = $(this);
+            const oldText = "Capture Face";
+            $this.attr('disabled', true).text('Capturing...');
+
+            if (!modelsLoaded) {
+                console.log('Models loading... wait');
+            }
+
+            const detections = await faceapi
+                .detectSingleFace(video)
+                .withFaceLandmarks()
+                .withFaceDescriptor();
+
+            if (!detections) {
+                alert('No face detected');
+                return;
+            }
+
+            const descriptor = Array.from(detections.descriptor);
+
+            $.ajax({
+                url: '/face-register',
+                method: 'POST',
+                data: {
+                    _token: $('meta[name="csrf-token"]').attr('content'),
+                    face_descriptor: JSON.stringify(descriptor)
+                },
+                success: function(res) {
+                    $this.attr('disabled', false).text(oldText);
+                    if (res.success) {
+                        toastr.success(res.message);
+                    } else {
+                        toastr.error(res.message);
+                    }
+                },
+                error: function(err) {
+                    $this.attr('disabled', false).text(oldText);
+                    console.error("AJAX ERROR:", err);
+                }
+            });
+
         });
 
     });
