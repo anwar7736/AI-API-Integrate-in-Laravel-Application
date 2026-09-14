@@ -187,7 +187,7 @@ class AIReportController extends Controller
             $response = Http::timeout(120)->post(
                 'http://localhost:11434/api/generate',
                 [
-                    'model' => 'qwen2.5:7b',
+                    'model' => 'qwen2.5:3b',
                     'prompt' => $prompt,
                     'stream' => false
                 ]
